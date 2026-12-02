@@ -34,6 +34,12 @@ class Config:
     MAX_CONTENT_LENGTH = 60 * 1024 * 1024  # hard cap for a whole request
     MAX_PDF_PAGES = 30
 
+    # --- Access control (set APP_PASSWORD before exposing the app to a network) ---
+    APP_USERNAME = os.getenv("APP_USERNAME", "admin").strip()
+    APP_PASSWORD = os.getenv("APP_PASSWORD", "")
+    REQUIRE_AUTH = _bool("REQUIRE_AUTH", False)   # True => refuse to start without APP_PASSWORD
+    TRUST_PROXY = _bool("TRUST_PROXY", False)     # True when behind a hosting proxy (Render etc.)
+
     # --- Server -------------------------------------------------------------
     HOST = os.getenv("HOST", "127.0.0.1")  # local only by default (PII!)
     PORT = int(os.getenv("PORT", "5000"))

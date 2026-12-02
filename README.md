@@ -29,7 +29,7 @@ python app.py
 
 Open http://127.0.0.1:5000 . The sidebar pill shows **Claude ready** or **Claude NOT configured**.
 
-Run the tests: `python -m pytest tests -q`
+Run the tests: `pip install -r requirements-dev.txt` then `python -m pytest tests -q`
 
 ## Using it
 1. **Job Descriptions** → paste a JD → *Save job* (optionally *Analyze with Claude*).
@@ -70,3 +70,17 @@ tests/test_app.py       26 automated tests
 - Name/section parsing is heuristic; Claude fills only *empty* fields and never overwrites.
 - TF-IDF raw cosine values are naturally low; the ML score blends 40% cosine + 60% skill coverage.
 - Skill coverage uses a built-in vocabulary (`services/skills.py`); add your own terms there.
+
+## Deploy (Render, free tier)
+1. Push the repo to GitHub (`.env`, `venv/` and `*.db` are git-ignored).
+2. render.com -> New -> Blueprint (or Web Service) -> pick the repo. `render.yaml` sets everything.
+3. In the Render dashboard set the secrets: `APP_PASSWORD` (long, unique) and, only if you have API credit, `ANTHROPIC_API_KEY`.
+4. Open the URL, log in with username `admin` and your `APP_PASSWORD`.
+
+Deployment notes
+- `REQUIRE_AUTH=true` makes the app refuse to start without `APP_PASSWORD`.
+- On the free tier the disk is temporary: the database resets on restart/redeploy. Use **fake resumes only**.
+- Free instances sleep when idle; the first request after a pause is slow.
+- Resume text is stored on the host and sent to Anthropic when Claude analysis is on. Do not upload real
+  candidates' data without their consent and a proper privacy basis.
+- Runs one gunicorn worker on purpose (SQLite).

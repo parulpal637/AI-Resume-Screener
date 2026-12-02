@@ -43,12 +43,23 @@ def validate_upload(filename: str, data: bytes, allowed: set, max_bytes: int) ->
     return ext
 
 
-def pdf_engine() -> str:
+def _pymupdf():
+    """PyMuPDF >= 1.24.3 is imported as `pymupdf`; older versions as `fitz`."""
     try:
-        import fitz  # noqa: F401
-        return "PyMuPDF"
+        import pymupdf
+        return pymupdf
     except ImportError:
         pass
+    try:
+        import fitz
+        return fitz
+    except ImportError:
+        return None
+
+
+def pdf_engine() -> str:
+    if _pymupdf() is not None:
+        return "PyMuPDF"
     try:
         import pypdf  # noqa: F401
         return "pypdf"
@@ -57,10 +68,10 @@ def pdf_engine() -> str:
 
 
 def _extract_pdf(data: bytes, max_pages: int) -> str:
-    try:
-        import fitz  # PyMuPDF (preferred)
+    mu = _pymupdf()
+    if mu is not None:
         try:
-            with fitz.open(stream=data, filetype="pdf") as doc:
+            with mu.open(stream=data, filetype="pdf") as doc:
                 if doc.needs_pass:
                     raise ExtractionError("PDF is password protected.")
                 return "\n".join(page.get_text() for i, page in enumerate(doc) if i < max_pages)
@@ -68,8 +79,6 @@ def _extract_pdf(data: bytes, max_pages: int) -> str:
             raise
         except Exception:
             raise ExtractionError("Could not read this PDF (it may be corrupted).")
-    except ImportError:
-        pass
 
     try:
         from pypdf import PdfReader  # fallback

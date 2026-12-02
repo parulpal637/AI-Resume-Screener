@@ -1,0 +1,30 @@
+# Render blueprint. Secrets (sync: false) are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: ai-resume-screener
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: REQUIRE_AUTH
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: KEEP_UPLOADED_FILES
+        value: "false"
+      - key: DATABASE_PATH
+        value: /tmp/screener.db
+      - key: UPLOAD_FOLDER
+        value: /tmp/uploads
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APP_USERNAME
+        value: admin
+      - key: APP_PASSWORD
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

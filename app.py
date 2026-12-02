@@ -4,6 +4,7 @@ Run:  python app.py
 AI scores are advisory only; every shortlist/reject decision is made by a human.
 """
 import hashlib
+import hmac
 import io
 import json
 import os
@@ -94,6 +95,12 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.config.from_object(Config)
     if overrides:
         app.config.update(overrides)
+    if app.config["REQUIRE_AUTH"] and not app.config["APP_PASSWORD"]:
+        raise RuntimeError("REQUIRE_AUTH is on but APP_PASSWORD is not set. "
+                           "Refusing to start without a password.")
+    if app.config["TRUST_PROXY"]:
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
     init_db(app)
 
@@ -106,11 +113,30 @@ def create_app(overrides: dict | None = None) -> Flask:
         return app.extensions["claude"]
 
     # ---------------------------------------------------------- security
+    @app.get("/healthz")
+    def healthz():  # unauthenticated, reveals nothing (used by hosting health checks)
+        return jsonify(ok=True)
+
+    @app.before_request
+    def require_login():
+        pw = app.config["APP_PASSWORD"]
+        if not pw or request.path == "/healthz":
+            return None
+        auth = request.authorization
+        if auth and auth.password is not None:
+            user_ok = hmac.compare_digest((auth.username or "").encode(), app.config["APP_USERNAME"].encode())
+            pass_ok = hmac.compare_digest(auth.password.encode(), pw.encode())
+            if user_ok and pass_ok:
+                return None
+        return Response("Login required.", 401, {"WWW-Authenticate": 'Basic realm="Resume Screener", charset="UTF-8"'})
+
     @app.after_request
     def security_headers(resp):
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["X-Frame-Options"] = "DENY"
         resp.headers["Referrer-Policy"] = "no-referrer"
+        if request.is_secure:
+            resp.headers["Strict-Transport-Security"] = "max-age=31536000"
         resp.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; frame-ancestors 'none'")

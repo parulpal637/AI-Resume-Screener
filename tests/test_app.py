@@ -372,3 +372,45 @@ def test_api_key_never_in_responses(client):
     paths = ["/", "/api/status", "/api/jobs", "/api/candidates", "/api/dashboard"]
     for p in paths:
         assert "SECRET-TEST-KEY" not in client.get(p).get_data(as_text=True)
+
+
+# ---- access control / deployment ------------------------------------------
+def make_locked(tmp_path, **extra):
+    cfg = {"TESTING": True, "DATABASE": str(tmp_path / "l.db"), "UPLOAD_FOLDER": str(tmp_path / "up"),
+           "ANTHROPIC_API_KEY": "", "APP_PASSWORD": "s3cret-pass", "APP_USERNAME": "admin"}
+    cfg.update(extra)
+    return create_app(cfg).test_client()
+
+
+def basic(user, pw):
+    import base64
+    return {"Authorization": "Basic " + base64.b64encode(f"{user}:{pw}".encode()).decode()}
+
+
+def test_password_protects_everything(tmp_path):
+    c = make_locked(tmp_path)
+    for path in ["/", "/api/status", "/api/candidates", "/api/jobs", "/api/dashboard"]:
+        r = c.get(path)
+        assert r.status_code == 401 and "Basic" in r.headers["WWW-Authenticate"], path
+    assert c.post("/api/jobs", json={"title": "ML Engineer", "description": JOB}).status_code == 401
+    assert c.delete("/api/candidates/1").status_code == 401
+    assert c.get("/api/candidates", headers=basic("admin", "wrong")).status_code == 401
+    assert c.get("/api/candidates", headers=basic("root", "s3cret-pass")).status_code == 401
+
+
+def test_correct_login_works_and_health_is_open(tmp_path):
+    c = make_locked(tmp_path)
+    assert c.get("/api/candidates", headers=basic("admin", "s3cret-pass")).status_code == 200
+    assert c.get("/", headers=basic("admin", "s3cret-pass")).status_code == 200
+    h = c.get("/healthz")
+    assert h.status_code == 200 and h.json == {"ok": True}
+
+
+def test_refuses_to_start_without_password_when_required(tmp_path):
+    with pytest.raises(RuntimeError):
+        create_app({"TESTING": True, "DATABASE": str(tmp_path / "r.db"), "UPLOAD_FOLDER": str(tmp_path / "up"),
+                    "REQUIRE_AUTH": True, "APP_PASSWORD": ""})
+
+
+def test_no_password_means_open_locally(client):
+    assert client.get("/api/candidates").status_code == 200
