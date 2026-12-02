@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Resume Screener</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="logo">RS</span><div><strong>Resume Screener</strong><small>Human-in-the-loop hiring</small></div></div>
+    <nav>
+      <button class="nav-item active" data-page="dashboard">Dashboard</button>
+      <button class="nav-item" data-page="jobs">Job Descriptions</button>
+      <button class="nav-item" data-page="upload">Upload Resumes</button>
+      <button class="nav-item" data-page="ranking">Candidate Ranking</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="status-pill" id="claudeStatus">Checking Claude…</div>
+      <small id="engineInfo"></small>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" id="menuBtn" aria-label="Menu">☰</button>
+      <h1 id="pageTitle">Dashboard</h1>
+      <div class="job-picker">
+        <label for="jobSelect">Active job</label>
+        <select id="jobSelect"></select>
+      </div>
+    </header>
+    <div class="banner" id="disclaimer"></div>
+
+    <main class="content">
+      <!-- DASHBOARD -->
+      <section class="page active" id="page-dashboard">
+        <div class="kpis" id="kpis"></div>
+        <div class="grid-2">
+          <div class="card"><h3>Score distribution</h3><div id="distChart"></div></div>
+          <div class="card"><h3>Human decisions</h3><div id="decisionChart"></div></div>
+        </div>
+        <div class="card"><h3>Top candidates <small>(advisory ranking)</small></h3><div id="topTable"></div></div>
+      </section>
+
+      <!-- JOBS -->
+      <section class="page" id="page-jobs">
+        <div class="grid-2 jobs-grid">
+          <div class="card">
+            <h3>New job description</h3>
+            <form id="jobForm">
+              <label>Job title<input id="jobTitle" maxlength="120" required placeholder="e.g. Machine Learning Engineer"></label>
+              <label>Description<textarea id="jobDesc" rows="12" required placeholder="Paste the full job description: responsibilities, required skills, qualifications, experience…"></textarea></label>
+              <div class="row"><button class="btn primary" type="submit">Save job</button><span class="muted" id="jobMsg"></span></div>
+            </form>
+          </div>
+          <div class="card"><h3>Saved jobs</h3><div id="jobList"></div></div>
+        </div>
+      </section>
+
+      <!-- UPLOAD -->
+      <section class="page" id="page-upload">
+        <div class="card">
+          <h3>Upload resumes</h3>
+          <div class="dropzone" id="dropzone">
+            <p><strong>Drop PDF or DOCX files here</strong></p>
+            <p class="muted" id="uploadLimits">or click to browse</p>
+            <input type="file" id="fileInput" accept=".pdf,.docx" multiple hidden>
+          </div>
+          <div id="uploadResults"></div>
+        </div>
+        <div class="card"><h3>Uploaded candidates <small id="candCount"></small></h3><div id="candList"></div></div>
+      </section>
+
+      <!-- RANKING -->
+      <section class="page" id="page-ranking">
+        <div class="card">
+          <div class="row spread">
+            <h3>Screen candidates</h3>
+            <label class="check"><input type="checkbox" id="useClaude" checked> Include Claude analysis</label>
+          </div>
+          <div class="row">
+            <button class="btn primary" id="screenBtn">Run screening for active job</button>
+            <button class="btn" id="rescreenBtn" title="Call Claude again even for candidates that already have a result">Re-run Claude</button>
+            <a class="btn" id="exportBtn" href="#">Export CSV</a>
+            <span class="muted" id="screenMsg"></span>
+          </div>
+          <div class="progress hidden" id="progress"><div id="progressBar"></div></div>
+        </div>
+        <div class="card">
+          <div class="filters">
+            <input id="fQ" placeholder="Search name / email / file">
+            <input id="fSkill" placeholder="Skill (e.g. python)">
+            <input id="fMin" type="number" min="0" max="100" placeholder="Min score">
+            <select id="fDecision"><option value="">All decisions</option><option value="pending">Pending</option><option value="shortlisted">Shortlisted</option><option value="rejected">Rejected</option></select>
+            <select id="fBasis"><option value="auto">Rank: Claude, else ML</option><option value="claude">Rank: Claude only</option><option value="ml">Rank: ML only</option></select>
+          </div>
+          <div id="rankTable"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Candidate detail -->
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <button class="icon-btn close" id="modalClose" aria-label="Close">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div class="toast hidden" id="toast"></div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
